@@ -1,0 +1,6 @@
+# Decompiled files replaced by code in port/
+gcc_wrapper.c expand.c njloop.c
+ps2_dummy.c ps2_NaSystem.c ps2_loadtim2.c ps2_Vu1Strip.c ps2_Vu1Scissor2.c
+ps2_NaMath.c ps2_NaMatrix.c
+ps2_MovieFunc.c ps2_MovieWork.c ps2_sfd_mw.c mwwrap.c
+ps2_snddrv.c

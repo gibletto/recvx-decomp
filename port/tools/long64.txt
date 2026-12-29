@@ -1,0 +1,5 @@
+ps2_NaDraw.c
+ps2_NaDraw2D.c
+ps2_NaGraphics3D.c
+ps2_NaSprite.c
+ps2_NinjaCnk.c

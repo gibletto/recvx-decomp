@@ -1,3 +1,45 @@
+# Resident Evil - Code: Veronica X for MiSTer
+
+Native MiSTer port of the PS2 version (US, SLUS-20184), based on [recvx-decomp](https://github.com/AshfordFamily/recvx-decomp).
+Requires the [Pinedra GPU](https://github.com/catallo/pinedra-gpu) core.
+
+No game data included. Bring a US disc image (`.iso` or `.bin`).
+
+**Huge thanks to [fmil95](https://github.com/fmil95) and everyone who worked on recvx-decomp. None of this happens without them.**
+
+> [!IMPORTANT]
+> **Report MiSTer issues [here](https://github.com/gibletto/recvx-decomp/issues), not to recvx-decomp.**
+
+Claude was used to write this.
+
+## Features
+
+- 60 fps via interpolation (30 Hz tick rate), or 30 fps
+- OSD options for frame rate, texture filtering and dithering
+- Memory card saves
+
+## Install
+
+Install through [Pinedra Collection](https://github.com/pinedra-collection/collection).
+
+| Path | Contents |
+|---|---|
+| `/media/fat/pinedra/cvx/` | Program |
+| `/media/fat/games/pinedra/cvx/` | Disc image and saves |
+
+## Build
+
+Requires Docker.
+
+```
+git submodule update --init include/recvx-decomp-cri include/recvx-decomp-katana
+sh port/tools/mister/build.sh 0.4.4 dist
+```
+
+MiSTer code is in `port/`. Changes to decompiled files are in `port/patch/` and applied at build time.
+
+---
+
 # recvx-decomp
 
 <img src="https://i.imgur.com/FreVpxO.png"/> 

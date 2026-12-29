@@ -1,0 +1,15 @@
+Resident Evil - Code: Veronica X for MiSTer
+https://github.com/gibletto/recvx-decomp
+
+Requires a US disc image (SLUS-20184), .iso or .bin. No game data included.
+
+Program:         /media/fat/pinedra/cvx/port/
+Disc and saves:  /media/fat/games/pinedra/cvx/
+
+Thanks to fmil95 and everyone who worked on recvx-decomp:
+https://github.com/AshfordFamily/recvx-decomp
+
+Report MiSTer issues at https://github.com/gibletto/recvx-decomp/issues, not to recvx-decomp.
+
+Claude was used to write this.
+License: MIT (licenses/recvx-decomp-MIT.txt)
