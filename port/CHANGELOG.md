@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.4.5
+
+- Fixed: the item screen, map, options and doors ran at double speed after 60 fps gameplay.
+- Fixed: Pinedra Collection's Vertical sync setting changed the speed of the game. `run.sh` now ignores it, the port does its own timing.
+- A disc image without `SLUS_201.84` now ends with a message that says which disc is needed.
+- The tool that makes `vis.bin` is in `port/tools/vis/`.
+
+## 0.4.4
+
+- First release.

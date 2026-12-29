@@ -4,6 +4,8 @@ cd "$(dirname "$0")" || exit 1
 PKG=$PWD
 export LD_LIBRARY_PATH=/media/fat/pinedra/lib
 [ -f /media/fat/pinedra/settings.sh ] && . /media/fat/pinedra/settings.sh "${PND_GAME:-cvx}"
+# The game runs 30 ticks a second and sets the swap interval itself: 1 for 60 fps, 2 for 30 fps and menus
+unset PND_VSYNC PND_HZ PND_VRR
 D=${pnd_data:-$PKG/data}
 [ "${pnd_data_ok-1}" ] || exit 1
 [ -x "$PKG/port/cvx" ] || { echo "run.sh: the program is not installed ($PKG/port/cvx)"; exit 1; }

@@ -1,12 +1,19 @@
 /* Skips room geometry that is never visible from the current camera, using precomputed data in vis.bin.
    Each entry is keyed by room, cut and room model state, and holds the camera bounds plus a list of parts with their
    visibility (1: front faces only, 2: hidden). No matching entry, or the camera out of bounds: everything is drawn.
-   CVX_VIS=0 disables this. */
+   CVX_VIS=0 disables this. tools/vis makes the file. */
 /* People, weapons, doors: one view for all of them everywhere, with the parts whose backs were never seen in all recordings */
 #define THINGS 0x7415163Du
 typedef struct { uint32_t key; float lo[3], hi[3]; uint32_t first, n; } Vis;
 static Vis *vis; static uint32_t *vis_parts; static int *vis_same;                 /* the first view with the same list */
  static int nvis, vis_id, vis_things, vis_other, room_draw; static uint32_t vis_key;
+#ifdef CVX_RECORD                                      /* tools/vis: how vis.bin is made */
+extern int vis_rec(void); extern uint32_t vis_other_key; extern void vis_room(int, uint32_t, const float *, int), vis_tag(int, int, uint32_t, uint32_t, int); extern int tour_wait, tour_wide, vis_scene;
+#else
+#define vis_rec() 0
+#define vis_room(a, b, c, d) ((void)0)
+#define vis_tag(a, b, c, d, e) ((void)0)
+#endif
 static void vis_load(void)
 {
     const char *e = getenv("CVX_VIS"); uint32_t h[4]; FILE *f = e && !strcmp(e, "0") ? NULL : fopen(e ? e : "vis.bin", "rb"); if (!f) return;
@@ -43,12 +50,15 @@ void cvx_room(int in)
     static int on; float c[3] = { cam.px, cam.py, cam.pz };
     if (!on) { on = 1; vis_load(); }
     extern int cvx_view; if (in) cvx_view = (sys->st_flg & 1) || (sys->gm_flg & 0x40) ? 1 : 2;
-    room_draw = cvx_room_now = in; if (!in) { if (vis_id && cvx_view == 2) cvx_view = 3; return; }
+    room_draw = cvx_room_now = in; if (!in) { if (vis_id && cvx_view == 2) cvx_view = 3; vis_room(0, 0, c, 0); return; }
     vis_id = 0; vis_key = 0; vis_other = vis_things;    /* the room comes first in a frame, then people and objects */
+#ifdef CVX_RECORD
+    vis_other_key = THINGS;
+#endif
     /* the game's own cameras at rest: no scene, first person, monitor or door, and not on the way from one cut to the next */
-    if (!nvis || !rom->mdl.objP) return;
+    if ((!nvis && !vis_rec()) || !rom->mdl.objP) { vis_room(1, 0, c, 0); return; }
     int scene = (sys->st_flg & 1) || (sys->gm_flg & 0x40);
-    if (!scene && (!(sys->sp_flg & 0x40) || (cam.flg & 0x80000047))) return;
+    if (!scene && (!(sys->sp_flg & 0x40) || (cam.flg & 0x80000047))) { vis_room(1, 0, c, 0); return; }
     vis_key = (room_state() ^ (scene ? scene_pose() : (uint32_t)(cam.ncut * 2 + (cam.camver != 0) + 1))) * 0x85EBCA6Bu | 1;
     /* two sets: the camera as the cut's own areas move it; and (the key's bit 0 clear, so it comes first) from anywhere in the room, as after
        an event that switches the areas off and leaves the last cut on */
@@ -56,6 +66,10 @@ void cvx_room(int in)
     while (a < b) { int m = (a + b) >> 1; if (vis[m].key < (vis_key & ~1u)) a = m + 1; else b = m; }
     for (; a < nvis && (vis[a].key | 1) == vis_key; a++) { for (b = 0; b < 3; b++) if (c[b] < vis[a].lo[b] || c[b] > vis[a].hi[b]) break; if (b == 3) vis_id = vis_same[a]; }
     if (scene && vis_id) vis_other = vis_id;                /* a scene is the same every time, people too */
+#ifdef CVX_RECORD
+    if (scene) vis_other_key = vis_key;
+    if (vis_rec()) { vis_scene = scene; if (tour_wait) vis_key = vis_id = 0; else if (tour_wide) vis_key &= ~1u; vis_room(1, vis_key, c, vis_id); }
+#endif
 }
 static int vis_state(const Vis *v, uint32_t name)
 {

@@ -33,10 +33,30 @@ Requires Docker.
 
 ```
 git submodule update --init include/recvx-decomp-cri include/recvx-decomp-katana
-sh port/tools/mister/build.sh 0.4.4 dist
+sh port/tools/mister/build.sh 0.4.5 dist
+sh port/tests/pacing.sh
 ```
 
-MiSTer code is in `port/`. Changes to decompiled files are in `port/patch/` and applied at build time.
+MiSTer code is in `port/`. Changes to decompiled files are in `port/patch/` and applied at build time. Changes per release:
+[CHANGELOG.md](port/CHANGELOG.md).
+
+### vis.bin
+
+`vis.bin` lists the parts of each room that a camera never sees, or only sees the front of, so that the port can skip them. It was
+recorded on a PC: a build of this port ran all 205 rooms without a window, moved each camera over its whole area and let a bot play,
+and a software depth buffer counted the visible pixels of every part. The file has hashes, camera bounds and flags, no game data.
+
+The tools are in `port/tools/vis/`. You need a 32-bit PC build and your own disc image:
+
+```
+cmake -G Ninja -S port -B port/build-record -DCMAKE_BUILD_TYPE=Release -DCVX_RECORD=ON && ninja -C port/build-record
+sh port/tools/vis/record.sh port/build-record/cvx disc.iso recordings TOUR 1 9000
+sh port/tools/vis/record.sh port/build-record/cvx disc.iso recordings BOT 1 4000
+python3 port/tools/vis/make.py recordings vis.bin TOUR1 BOT1
+```
+
+The released file is from 14 of these recordings: `TOUR` 1 to 3 (9000 frames) and 4 (6000), and `BOT` 1 to 4, 11 and 12 (4000) and 13 to
+16 (3500), 11 to 16 with `CVX_60=2`.
 
 ---
 

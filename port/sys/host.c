@@ -119,8 +119,10 @@ static uint64_t mark_t; static int part[3];
 void host_mark(int p) { uint64_t n = host_us(); if (mark_t) part[p] += n - mark_t; mark_t = n; }
 static int vsync;
 static int halves, slow, rest60, settle; static uint64_t mid_wait;
+static int asked;
 void host_half(int on)
 {
+    asked = 1;
     if (on == halves) return;
     halves = on; settle = 6;                            /* the frames under way shift by a display frame: no judging yet */
     if (vsync) SDL_GL_SetSwapInterval(on ? 1 : 2);
@@ -137,7 +139,9 @@ static void missed(int n)                               /* after each frame of a
     if ((slow += 3) >= 36) { slow = 0; rest60 = 60; }
 }
 static int swap(int mid);
-int host_swap(void) { return swap(0); }
+/* A tick in which nobody called host_half has one frame: the item screen, the map, the options and the doors stop the main task, and
+   cvx_passes() with it. Without this they would go on with one display frame a tick after play at 60 fps. */
+int host_swap(void) { if (!asked) host_half(0); asked = 0; return swap(0); }
 int host_swap_mid(void) { return swap(1); }
 static int swap(int mid)
 {
@@ -206,6 +210,9 @@ unsigned host_pad(int p, int *lx, int *ly, int *rx, int *ry)
     if (p) return 0;
     if (two_halves && !in_game) b |= host_frame % 90 < 3 ? 0x800 : host_frame % 90 >= 60 && host_frame % 90 < 63 ? 0x4000 : 0;
     else for (int i = 0; i < nscr; i++) if (host_frame >= scr[i].at && host_frame < scr[i].at + scr[i].len) b |= scr[i].b;
+#ifdef CVX_RECORD
+    if (in_game || !two_halves) { extern unsigned record_bot(void); b |= record_bot(); }
+#endif
     if (host_fast) return b;
     find_pads(); b |= keys(); c = pad[0];
     if (c) {

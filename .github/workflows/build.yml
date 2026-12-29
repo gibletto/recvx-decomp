@@ -32,6 +32,9 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: sh port/tools/mister/build.sh "${VERSION:-${GITHUB_SHA::7}}" dist
 
+      - name: Test the frame pacing
+        run: sh port/tests/pacing.sh
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: cvx-mister

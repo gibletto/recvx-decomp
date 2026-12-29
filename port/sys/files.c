@@ -84,6 +84,10 @@ void files_open(void)
     if (disc) return;
     dl = SDL_CreateMutex(); ql = SDL_CreateMutex(); qc = SDL_CreateCond();
     if (!p || !(disc = disc_open(p, &why))) { fprintf(stderr, "disc %s: %s\n", p ? p : "(set CVX_DISC)", why); host_quit(1); }
+    DiscFile exe;
+    if (!disc_find(disc, "SLUS_201.84", &exe)) {
+        fprintf(stderr, "disc %s: not the US PS2 disc of Code: Veronica X (SLUS-20184), no SLUS_201.84 on it. Other releases don't work.\n", p); host_quit(1);
+    }
     rdlog = getenv("CVX_RDLOG") != NULL;
     if (!host_fast) { SDL_DetachThread(SDL_CreateThread(reader, "disc", NULL)); if (!getenv("CVX_AHEAD") || atoi(getenv("CVX_AHEAD"))) SDL_DetachThread(SDL_CreateThread(ahead, "ahead", NULL)); }
 }

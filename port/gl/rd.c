@@ -143,6 +143,9 @@ wrap:       params(k.s.tex, k.s.clamp);
     gk = k; gk_ok = 1;
 }
 
+#ifdef CVX_RECORD
+#include "../tools/vis/record.h"
+#endif
 static int nodraw = -1;
 enum { BAR = 48 };
 static int bars; static void sciss(void);
@@ -151,6 +154,9 @@ static void draw(RDKey k, const uint32_t *i, int n)
     if (bars && n && (rd_vb[i[0]].w == 1 || rd_vb[i[n - 1]].w == 1)) { bars = 0; sciss(); }
     if (nodraw < 0) nodraw = getenv("CVX_NODRAW") != NULL;
     if (!n || nodraw) return;
+#ifdef CVX_RECORD
+    if (vis_rec()) vis_draw(k, i, n);
+#endif
     apply(k);
     glDrawElements(k.s.flags & RD_LINE ? GL_LINES : GL_TRIANGLES, n, GL_UNSIGNED_INT, i);
     rd_stat.draws++; rd_stat.tris += n / 3;
@@ -298,6 +304,9 @@ void rd_backcol(uint32_t c) { back[0] = (c >> 16 & 255) / 255.0f; back[1] = (c >
 void rd_clear(void)
 {
     rd_flush();
+#ifdef CVX_RECORD
+    vis_frame();
+#endif
     glDisable(GL_SCISSOR_TEST); glDepthMask(GL_TRUE); glClearColor(back[0], back[1], back[2], 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | CLEAR_STENCIL_EARLY); sciss(); gk_ok = 0;
 }

@@ -96,7 +96,7 @@ static int mesh_make(Mesh *m, const CHUNK_HEAD *c, float uv)
     }
     if (p == end - 1 && !*p) p++;                       /* an empty chunk of two bytes, up to the next whole word */
     if (p != end) { static int said; if (said++ < 9) fprintf(stderr, "strips end %d after their size says\n", (int)(p - end)); return 0; }
-    m->np = nt && !want && nvis ? parts(tri, nt, idx, uvs, nu, m->sum) : 0; m->nk = nt; m->nb = m->view = 0;
+    m->np = nt && !want && (nvis || vis_rec()) ? parts(tri, nt, idx, uvs, nu, m->sum) : 0; m->nk = nt; m->nb = m->view = 0;
     m->nu = nu; m->nt = nt; m->lo = lo; m->hi = hi;
     if (!nt) return 1;
     for (int i = nu; i & 3; i++) { idx[i] = idx[nu - 1]; memcpy(uvs[i], uvs[nu - 1], 8); }
@@ -373,7 +373,7 @@ static int fused(const CHUNK_HEAD *c, float uv, int how)
     if (!on || vp.near) return 0;
     Mesh *m = mesh_of(c, uv); unsigned any; int i, made = 0; uint32_t *o; const uint16_t *t;
     if (!m || (key.sorted && !m->seq)) return 0;
-    if (m->np && m->view != (room_draw ? vis_id : vis_other)) arrange(m, room_draw ? vis_id : vis_other);
+    if (m->np && !vis_rec() && m->view != (room_draw ? vis_id : vis_other)) arrange(m, room_draw ? vis_id : vis_other);
     if (!m->nt) return 1;
     if (m->bright > 0) { m->bright--; return 0; }
     if ((int)m->lo < vp.first || (int)m->hi >= vp.first + vp.n) { static int said; if (said++ < 9) fprintf(stderr, "strips of vertices %u to %u, the model's are %d to %d\n", m->lo, m->hi, vp.first, vp.first + vp.n - 1); return 0; }
@@ -391,6 +391,7 @@ static int fused(const CHUNK_HEAD *c, float uv, int how)
     if (any & ONEAR) return 0;
     if (col.tex && (brightest >= 256 || RD_ONE <= 1)) { m->bright = 30; return 0; }
     if (key.sorted) { sorted_strips(m, base, side, skip, any & skip); return 1; }
+    if (vis_rec() && (!room_draw || vis_key)) for (int id = room_draw ? vis_id : vis_other, i = 0; i < m->np; i++) vis_tag(base + m->part[i].v, m->part[i].nv, room_draw ? vis_key : vis_other_key, m->part[i].name, id ? vis_state(&vis[id - 1], m->part[i].name) : 0);
     rd_nv += m->nu; o = rd_opaque(key.k, m->nt * 3); t = m->tri;
     const int all = !(any & skip);
     if (m->nb) {
