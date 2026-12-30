@@ -3,7 +3,7 @@
 Native MiSTer port of the PS2 version (US, SLUS-20184), based on [recvx-decomp](https://github.com/AshfordFamily/recvx-decomp).
 Requires the [Pinedra GPU](https://github.com/catallo/pinedra-gpu) core.
 
-No game data included. Bring a US disc image (`.iso` or `.bin`).
+No game data included. Bring a US disc image (`.iso`, `.bin` or `.chd`).
 
 **Huge thanks to [fmil95](https://github.com/fmil95) and everyone who worked on recvx-decomp. None of this happens without them.**
 
@@ -27,15 +27,28 @@ Install through [Pinedra Collection](https://github.com/pinedra-collection/colle
 | `/media/fat/pinedra/cvx/` | Program |
 | `/media/fat/games/pinedra/cvx/` | Disc image and saves |
 
+### CHD
+
+A CHD is smaller (1.6 GB instead of 1.9) and unpacked while the game runs. Make it from your own `.iso` with chdman, which comes with MAME:
+
+```
+chdman createdvd -i cvx.iso -o cvx.chd -c zstd
+```
+
+Without `-c zstd` it is 4 % smaller and takes longer to unpack. CHDs made with `createcd` work too. A CHD that needs a parent doesn't.
+With several images in the folder, `.iso` and `.bin` go first.
+
 ## Build
 
 Requires Docker.
 
 ```
 git submodule update --init include/recvx-decomp-cri include/recvx-decomp-katana
-sh port/tools/mister/build.sh 0.4.5 dist
+sh port/tools/mister/build.sh 0.4.6 dist
 sh port/tests/pacing.sh
 ```
+
+`port/tests/disc.c` compares two images of the same disc, for example an `.iso` with a CHD made from it.
 
 MiSTer code is in `port/`. Changes to decompiled files are in `port/patch/` and applied at build time. Changes per release:
 [CHANGELOG.md](port/CHANGELOG.md).

@@ -42,7 +42,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cat > notes.md << 'EOF'
-          Resident Evil - Code: Veronica X for MiSTer. Requires a US PS2 disc image (SLUS-20184), `.iso` or `.bin`.
+          Resident Evil - Code: Veronica X for MiSTer. Requires a US PS2 disc image (SLUS-20184), `.iso`, `.bin` or `.chd`.
 
           No game data included.
 

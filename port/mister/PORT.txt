@@ -1,7 +1,7 @@
 Resident Evil - Code: Veronica X for MiSTer
 https://github.com/gibletto/recvx-decomp
 
-Requires a US disc image (SLUS-20184), .iso or .bin. No game data included.
+Requires a US disc image (SLUS-20184), .iso, .bin or .chd. No game data included.
 
 Program:         /media/fat/pinedra/cvx/port/
 Disc and saves:  /media/fat/games/pinedra/cvx/
@@ -13,3 +13,4 @@ Report MiSTer issues at https://github.com/gibletto/recvx-decomp/issues, not to 
 
 Claude was used to write this.
 License: MIT (licenses/recvx-decomp-MIT.txt)
+CHD images are read with libchdr (licenses/libchdr.txt)

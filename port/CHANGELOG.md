@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.6
+
+- CHD disc images (chdman's `createdvd` and `createcd`).
+- A damaged disc image is reported in the log.
+
 ## 0.4.5
 
 - Fixed: the item screen, map, options and doors ran at double speed after 60 fps gameplay.

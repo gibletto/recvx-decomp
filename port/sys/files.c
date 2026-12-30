@@ -9,14 +9,22 @@ static Disc *disc; static SDL_mutex *dl, *ql; static SDL_cond *qc;
 
 static struct part { DiscFile f; int n; uint32_t (*e)[2]; int stat; } parts[32];
 typedef struct { int used; volatile int stat; DiscFile f; char *to; uint32_t want, done; uint64_t t; int p, id; } XF;  /* stat: 1 stop, 2 reading, 3 read, 4 error */
-static XF xf[16]; static volatile int room = -1; static volatile uint64_t last_read; static int rdlog;
+static XF xf[16], *volatile now; static volatile int room = -1; static volatile uint64_t last_read; static int rdlog;
 
-int files_find(const char *name, DiscFile *f) { while (*name == '\\' || *name == '/') name++; return disc_find(disc, name, f); }
+/* A read holds dl, and the game may wait for that: a CHD is unpacked in smaller pieces */
+static uint32_t piece = 65536;
+
+int files_find(const char *name, DiscFile *f)
+{
+    int ok; while (*name == '\\' || *name == '/') name++;
+    SDL_LockMutex(dl); ok = disc_find(disc, name, f); SDL_UnlockMutex(dl); return ok;
+}
 int files_read(const DiscFile *f, uint32_t off, uint32_t n, void *to)
 {
     uint32_t have = off >= f->size ? 0 : f->size - off; int ok;
     if (have > n) have = n;
     SDL_LockMutex(dl); ok = !have || disc_read_at(disc, f, off, have, to); SDL_UnlockMutex(dl);
+    if (!ok) { static int said; if (!said++) fprintf(stderr, "disc: sector %u can't be read, the image is damaged or incomplete\n", (unsigned)(f->lsn + off / DISC_SECTOR)); }
     if (have < n) memset((char *)to + have, 0, n - have);
     return ok;
 }
@@ -31,11 +39,13 @@ static int read_some(void)
 {
     for (int i = 0; i < 16; i++) {
         XF *x = &xf[i]; uint32_t n;
-        if (x->stat != 2) continue;
+        SDL_LockMutex(ql); if (x->stat == 2) now = x; SDL_UnlockMutex(ql);
+        if (now != x) continue;
         last_read = host_us();
-        n = x->want - x->done; if (n > 65536) n = 65536;
+        n = x->want - x->done; if (n > piece) n = piece;
         int ok = files_read(&x->f, x->done, n, x->to + x->done);
         SDL_LockMutex(ql);
+        now = NULL;
         if (x->stat == 2) { x->done += n; if (!ok) x->stat = 4; else if (x->done >= x->want) { x->stat = 3; if (rdlog) fprintf(stderr, "READ %d/%d %u KB in %.1f ms\n", x->p, x->id, (unsigned)(x->want >> 10), (host_us() - x->t) / 1000.0); } }
         SDL_UnlockMutex(ql);
         return 1;
@@ -69,7 +79,9 @@ static int SDLCALL ahead(void *u)
         if (!files_afs(ROOMS, id, &f)) continue;
         for (uint32_t o = 0; o < f.size; o += sizeof b) {
             while (host_us() - last_read < 1000000) SDL_Delay(100);
-            files_read(&f, o, sizeof b, b); SDL_Delay(12);
+            SDL_LockMutex(dl); i = disc_warm(disc, &f, o, sizeof b); SDL_UnlockMutex(dl);
+            if (!i) files_read(&f, o, sizeof b, b);
+            SDL_Delay(12);
         }
         if (rdlog) fprintf(stderr, "AHEAD %d for %d\n", id, at);
     }
@@ -84,6 +96,7 @@ void files_open(void)
     if (disc) return;
     dl = SDL_CreateMutex(); ql = SDL_CreateMutex(); qc = SDL_CreateCond();
     if (!p || !(disc = disc_open(p, &why))) { fprintf(stderr, "disc %s: %s\n", p ? p : "(set CVX_DISC)", why); host_quit(1); }
+    if (disc_packed(disc)) piece = 16384;
     DiscFile exe;
     if (!disc_find(disc, "SLUS_201.84", &exe)) {
         fprintf(stderr, "disc %s: not the US PS2 disc of Code: Veronica X (SLUS-20184), no SLUS_201.84 on it. Other releases don't work.\n", p); host_quit(1);
@@ -103,7 +116,7 @@ int sceCdSearchFile(sceCdlFILE *o, const char *name)
 }
 int sceCdRead(unsigned lsn, unsigned n, void *to, sceCdRMode *m)
 {
-    DiscFile f = { lsn, n * DISC_SECTOR }; files_read(&f, 0, n * DISC_SECTOR, to); return 1;
+    DiscFile f = { lsn, n * DISC_SECTOR }; if (!files_read(&f, 0, n * DISC_SECTOR, to)) host_quit(1); return 1;
 }
 int sceCdSync(int m) { return 0; }
 int sceCdGetError(void) { return 0; }
@@ -115,8 +128,10 @@ Sint32 ADXF_LoadPartitionNw(Sint32 id, Char8 *name, void *dir, void *info)
     struct part *p = &parts[id & 31]; uint32_t h[2]; DiscFile f;
     files_open();
     p->stat = 4;
-    if (!files_find(name, &f) || !files_read(&f, 0, 8, h) || (h[0] & 0xFFFFFF) != 0x534641) return -1;   /* MULTSPQ1 and 2 have a space after AFS, not a zero */
-    free(p->e); p->f = f; p->n = h[1]; p->e = malloc(p->n * 8); files_read(&f, 8, p->n * 8, p->e); p->stat = 3;
+    if (!files_find(name, &f)) return -1;
+    if (!files_read(&f, 0, 8, h)) host_quit(1);         /* files_read said why; the game would crash */
+    if ((h[0] & 0xFFFFFF) != 0x534641) return -1;   /* MULTSPQ1 and 2 have a space after AFS, not a zero */
+    free(p->e); p->f = f; p->n = h[1]; p->e = malloc(p->n * 8); if (!files_read(&f, 8, p->n * 8, p->e)) host_quit(1); p->stat = 3;
     return 0;
 }
 Sint32 ADXF_GetPtStat(Sint32 id) { return parts[id & 31].stat; }
@@ -144,8 +159,10 @@ Sint32 ADXF_GetStat(ADXF h) { return ((XF *)h)->stat; }
 Sint32 ADXF_Stop(ADXF h)
 {
     XF *x = (XF *)h;
+    int busy;
     /* the piece being read now still lands in the buffer: wait for it */
-    SDL_LockMutex(ql); if (x->stat == 2) x->stat = 1; SDL_UnlockMutex(ql); SDL_LockMutex(dl); SDL_UnlockMutex(dl);
+    SDL_LockMutex(ql); if (x->stat == 2) x->stat = 1; busy = now == x; SDL_UnlockMutex(ql);
+    while (busy) { SDL_Delay(1); SDL_LockMutex(ql); busy = now == x; SDL_UnlockMutex(ql); }
     return 0;
 }
 void ADXF_Close(ADXF h) { ADXF_Stop(h); ((XF *)h)->used = 0; }

@@ -1,5 +1,6 @@
 #define _FILE_OFFSET_BITS 64
 #include "disc.h"
+#include "chd.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +16,7 @@
 
 struct Disc {
     FILE *f;
+    Chd *chd;                   /* f is a CHD: stride, skip and start count in what it holds */
     uint32_t stride, skip;      /* bytes from one sector to the next, and to its user data */
     int64_t start;              /* the first sector's place in the file */
     uint32_t root_lsn, root_size;
@@ -26,6 +28,12 @@ static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | 
 int disc_read(Disc *d, uint32_t lsn, uint32_t count, void *to)
 {
     uint8_t *out = to;
+    if (d->chd) {
+        uint64_t at = d->start + (uint64_t)lsn * d->stride + d->skip;
+        if (d->stride == DISC_SECTOR) return chd_bytes(d->chd, at, count * DISC_SECTOR, out);
+        for (; count; count--, at += d->stride, out += DISC_SECTOR) if (!chd_bytes(d->chd, at, DISC_SECTOR, out)) return 0;
+        return 1;
+    }
     if (seek_to(d->f, d->start + (int64_t)lsn * d->stride)) return 0;
     if (d->stride == DISC_SECTOR) return fread(out, DISC_SECTOR, count, d->f) == count;
     while (count) {
@@ -57,12 +65,22 @@ int disc_read_at(Disc *d, const DiscFile *f, uint32_t offset, uint32_t bytes, vo
     return 1;
 }
 
+int disc_warm(Disc *d, const DiscFile *f, uint32_t offset, uint32_t bytes)
+{
+    if (!d->chd || offset >= f->size) return 0;
+    if (bytes > f->size - offset) bytes = f->size - offset;
+    return chd_warm(d->chd, d->start + (uint64_t)f->lsn * d->stride + (uint64_t)offset * d->stride / DISC_SECTOR, (uint64_t)bytes * d->stride / DISC_SECTOR);
+}
+
+int disc_packed(const Disc *d) { return d->chd != NULL; }
+
 /* The volume descriptor is sector 16; which layout puts "CD001" there tells what the file is. */
 static int probe(Disc *d)
 {
-    static const struct { uint32_t stride, skip; } kinds[] = { { 2048, 0 }, { 2352, 24 }, { 2352, 16 }, { 2336, 8 }, { 2448, 24 }, { 2448, 16 } };
+    static const struct { uint32_t stride, skip; } kinds[] = { { 2048, 0 }, { 2352, 24 }, { 2352, 16 }, { 2336, 8 }, { 2448, 24 }, { 2448, 16 },
+        { 2448, 0 }, { 2448, 8 } /* CHD only, from here */ };
     uint8_t pvd[DISC_SECTOR];
-    for (unsigned i = 0; i < sizeof kinds / sizeof *kinds; i++) {
+    for (unsigned i = 0; i < sizeof kinds / sizeof *kinds - (d->chd ? 0 : 2); i++) {
         d->stride = kinds[i].stride; d->skip = kinds[i].skip;
         if (disc_read(d, 16, 1, pvd) && pvd[0] == 1 && !memcmp(pvd + 1, "CD001", 5)) {
             d->root_lsn = le32(pvd + 156 + 2);
@@ -133,7 +151,11 @@ Disc *disc_open(const char *path, const char **why)
         if (!read_cue(path, bin, sizeof bin, &index)) no = "the CUE names no data track";
         else if (!(d->f = fopen(bin, "rb")) && !(d->f = open_beside(path, bin, sizeof bin))) no = "the CUE's image isn't beside it";
     } else if (!(d->f = fopen(path, "rb"))) no = "the image can't be opened";
-    if (!no && !probe(d)) {
+    if (!no) d->chd = chd_from(d->f, &no);
+    if (d->chd) {
+        no = "no ISO 9660 disc in the CHD";
+        for (int i = 0; no && (i ? chd_track(d->chd, i - 1, &d->start) : 1); i++) if (probe(d)) no = NULL;
+    } else if (!no && !probe(d)) {
         /* a track that doesn't begin the file */
         static const uint32_t strides[] = { 2352, 2048, 2336, 2448 };
         no = "no ISO 9660 disc in the image";
@@ -150,6 +172,7 @@ Disc *disc_open(const char *path, const char **why)
 void disc_close(Disc *d)
 {
     if (!d) return;
+    chd_done(d->chd);
     if (d->f) fclose(d->f);
     free(d->raw);
     free(d);
