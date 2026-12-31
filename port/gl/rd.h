@@ -49,7 +49,8 @@ void rd_sharp(int on);                                  /* textures without smoo
 
 /* textures: one slot for each entry of the game's texture list */
 typedef struct { unsigned gl; int w, h; uint8_t cutout, opaque, capture, mips; float us, uo, vs, vo; } RDTex;
-extern RDTex rd_tex[258];                               /* 256: a movie; 257: the pattern of rd_dither */
+enum { RD_BANKS = 258, RD_SLOTS = RD_BANKS + 16 };       /* from RD_BANKS: textures again, with another of the palettes (prim.c) */
+extern RDTex rd_tex[RD_SLOTS];                          /* 256: a movie; 257: the pattern of rd_dither */
 void rd_tex_image(int slot, const void *rgba, int w, int h, int mips);  /* mips: with smaller copies for far surfaces */
 void rd_capture(int slot, int kind);                    /* the frame so far becomes this texture; the screen is cleared */
 

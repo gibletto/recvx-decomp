@@ -18,7 +18,7 @@
 RV *rd_vb; int rd_nv;
 float rd_za, rd_zb;
 int rd_fog_black = 1, rd_fog_on;
-RDTex rd_tex[258];
+RDTex rd_tex[RD_SLOTS];
 struct rd_stats rd_stat;
 
 static uint32_t *ib; static int ni, run0;               /* indices drawn in order, and where the open run starts */
@@ -92,7 +92,7 @@ static int sharp;
 void rd_sharp(int on) { if (on != sharp) { rd_flush(); sharp = on; gk_ok = 0; } }   /* textures without smoothing */
 /* Wrap and filters belong to the texture object: what each has. Told to the driver before the image: a texture that begins to want
    mipmaps after it went up is read back from the core's memory and made again, 27 ms in the middle of play. */
-static uint8_t have[258];
+static uint8_t have[RD_SLOTS];
 static void params(int slot, int clamp)
 {
     if (rd_tex[slot].capture && rd_tex[slot].h == H) clamp = 3;  /* the core copies into a size like that only when it is clamped */

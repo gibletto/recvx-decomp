@@ -40,13 +40,16 @@ static int cap_slot = -1;                               /* the slot made by PS2_
 
 /* ---------------------------------------------------------------- textures */
 
-static struct { unsigned char stale, pal; int bank; unsigned hash; const void *surf; } ts[257];
-static unsigned pal_gen = 1, pal_seen[257];
+static struct { unsigned char stale, pal; int bank; unsigned hash; const void *surf; } ts[RD_SLOTS];
+static unsigned pal_gen = 1, pal_seen[RD_SLOTS], swaps;
+static struct { int of; unsigned used; } banks[RD_SLOTS - RD_BANKS];    /* the texture's slot + 1, and the frame + 1 it was last used in */
 
 void cvx_tex_touch(NJS_TEXMEMLIST *t)
 {
     int s = t - Ps2_tex_info;
-    if (s >= 0 && s < 256) { ts[s].stale = 1; rd_tex[s].capture = 0; }
+    if (s < 0 || s > 255) return;
+    ts[s].stale = 1; rd_tex[s].capture = 0;
+    for (int i = 0; i < RD_SLOTS - RD_BANKS; i++) if (banks[i].of == s + 1) banks[i].of = 0;
 }
 
 static uint32_t fix(uint32_t c, int tcc)                /* alpha 128 is one on the console */
@@ -99,6 +102,24 @@ static void ready(int s, NJS_TEXMEMLIST *a)
     upload(s, t, a->bank); pal_seen[s] = pal_gen;
 }
 
+/* A texture drawn with two palettes in one frame needs two images: what waits in the ordering table is drawn later, and on the console
+   each draw there has its own palette (Ps2_ot_list's bank). The slot for this texture with its palette of now. */
+static int bank_slot(int s, NJS_TEXMEMLIST *a)
+{
+    int i, n = RD_SLOTS - RD_BANKS, spare = -1;
+    if (ts[s].stale || !rd_tex[s].gl || ts[s].bank == a->bank) return s;
+    for (i = 0; i < n; i++) {
+        if (banks[i].of == s + 1 && ts[RD_BANKS + i].bank == a->bank) break;
+        if (banks[i].used != swaps + 1 && (spare < 0 || (banks[spare].of && (!banks[i].of || banks[i].used < banks[spare].used)))) spare = i;
+    }
+    if (i == n) {
+        if (spare < 0) return s;
+        i = spare; banks[i].of = s + 1; ts[RD_BANKS + i].stale = 1;
+    }
+    banks[i].used = swaps + 1;
+    return RD_BANKS + i;
+}
+
 /* Textures go to the GPU's memory soon after the game has loaded them, a few a tick, and not all at once in the frame that first shows
    them. The game's copy is complete when njLoadTexture returns, and nothing changes it later. CVX_AHEAD=KB a tick (0: off). */
 static void upload_ahead(void)
@@ -123,7 +144,7 @@ int Ps2TexLoad(NJS_TEXMEMLIST *a)
     if (s < 0 || s > 255) return 0;
     Ps2_now_tex = a; t = a->texinfo.texsurface.pSurface;
     paletted = t->ImageType == 4 || t->ImageType == 5;
-    if (paletted && t->PictFormat >= 5 && t->PictFormat <= 8) Ps2_now_bank = a->bank;
+    if (paletted && t->PictFormat >= 5 && t->PictFormat <= 8) { Ps2_now_bank = a->bank; s = bank_slot(s, a); }
     if (!paletted && PS2_Render_tex_sub_flag) {
         PS2_Render_tex_sub_flag = 0;
         cvx_tex = cap_slot >= 0 ? cap_slot : s;
@@ -458,7 +479,7 @@ static void late_again(void)
    run changed is put back. CVX_TWICE=1 tests that it leaves no trace: the same image twice, the first thrown away. */
 extern uint64_t cvx_seed(void); extern void cvx_reseed(uint64_t); extern void bhSetLight(void); extern struct O_WORK *ef_Zanzo[6]; extern int pl_sleep_cnt;
 static struct { O_WRK slot[512]; int flg[512]; void *zanzo[6]; uint64_t seed; int sleep; } keep;
-static int mids; static unsigned swaps;
+static int mids;
 int cvx_60;                                                             /* asked for: host.c, the menu's line or CVX_60=1 */
 int cvx_passes(void)
 {

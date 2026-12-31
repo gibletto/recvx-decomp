@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+- Fixed: in the item screen the message box, the command menu and the file list turned white once an ammo count was in the item list.
+
 ## 0.4.6
 
 - CHD disc images (chdman's `createdvd` and `createcd`).
